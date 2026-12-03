@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Correlation and regression</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1f;--mut:#62626e;--card:#f3f3f7;--acc:#4f46e5;--bd:#d6d6de;--hi:#e11d48;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15151b;--fg:#ececf2;--mut:#a0a0b0;--card:#202029;--acc:#8b85ff;--bd:#383846;--hi:#fb7185;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15151b;--fg:#ececf2;--mut:#a0a0b0;--card:#202029;--acc:#8b85ff;--bd:#383846;--hi:#fb7185;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px;max-width:820px;margin-inline:auto}
+h1{font-size:20px;margin:4px 0 10px}
+.btn{background:var(--acc);color:#fff;border:1px solid var(--acc);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin:8px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+select,textarea{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:6px;font:inherit;max-width:100%}
+textarea{width:100%;min-height:80px;font:12.5px ui-monospace,Menlo,monospace}
+canvas{width:100%;height:280px;display:block;background:var(--card);border:1px solid var(--bd);border-radius:8px}
+.mut{color:var(--mut)}.key{color:var(--hi);font-weight:600}.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:13.5px}td,th{border:1px solid var(--bd);padding:4px 9px;text-align:left}
+</style></head><body>
+<h1>Correlation and the two regression lines</h1>
+<div class="row"><label>Dataset <select id="ds"><option value="train">Training hours vs phishing clicks (10 points)</option><option value="quad">Y = X² (dependent but uncorrelated)</option><option value="csv">My own data (paste below)</option></select></label><button class="btn" id="go">Analyze</button></div>
+<textarea id="csv" placeholder="One pair per line: x,y" style="display:none"></textarea>
+<div id="out"></div><canvas id="cv"></canvas>
+<script>
+const reg=P=>{const n=P.length,mx=P.reduce((s,p)=>s+p[0],0)/n,my=P.reduce((s,p)=>s+p[1],0)/n;let sxx=0,syy=0,sxy=0;
+ for(const[x,y]of P){sxx+=(x-mx)**2;syy+=(y-my)**2;sxy+=(x-mx)*(y-my)}
+ const b=sxy/sxx,a=my-b*mx,b2=sxy/syy,a2=mx-b2*my,r=sxy/Math.sqrt(sxx*syy),sx=Math.sqrt(sxx/(n-1)),sy=Math.sqrt(syy/(n-1));
+ let sse=0,sse2=0;for(const[x,y]of P){sse+=(y-a-b*x)**2;sse2+=(x-a2-b2*y)**2}
+ return{n,mx,my,sxx,syy,sxy,cov:sxy/(n-1),sx,sy,r,b,a,b2,a2,gm:Math.sign(b)*Math.sqrt(b*b2),bchk:r*sy/sx,b2chk:r*sx/sy,sse,sse2}};
+const DATA={
+ train:{n:'Hours of security training (X) vs phishing emails clicked in a month (Y)',P:[[1,9],[2,7],[3,8],[4,6],[5,4],[6,6],[7,3],[8,4],[9,1],[10,2]]},
+ quad:{n:'Dependent but uncorrelated: Y = X² for X = −3,…,3',P:[-3,-2,-1,0,1,2,3].map(x=>[x,x*x])}};
+
+const $=id=>document.getElementById(id),css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim(),f=(x,d=4)=>x.toFixed(d);
+function draw(P,R){const cv=$('cv'),r=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*r;cv.height=h*r;const c=cv.getContext('2d');c.scale(r,r);c.font='11px system-ui';
+ const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const px=(x1-x0)*.08||1,py=(y1-y0)*.08||1;x0-=px;x1+=px;y0-=py;y1+=py;
+ const X=x=>34+(x-x0)/(x1-x0)*(w-44),Y=y=>h-22-(y-y0)/(y1-y0)*(h-32);
+ c.strokeStyle=css('--bd');c.fillStyle=css('--mut');c.beginPath();c.moveTo(34,6);c.lineTo(34,h-22);c.lineTo(w-6,h-22);c.stroke();
+ c.fillText(f(y1,1),2,12);c.fillText(f(y0,1),2,h-22);c.fillText(f(x0,1),34,h-8);c.fillText(f(x1,1),w-30,h-8);
+ const line=(p,q,col)=>{c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.moveTo(X(p[0]),Y(p[1]));c.lineTo(X(q[0]),Y(q[1]));c.stroke();c.lineWidth=1};
+ line([x0,R.a+R.b*x0],[x1,R.a+R.b*x1],'#4f46e5');
+ if(R.b2!==0&&isFinite(R.b2))line([x0,(x0-R.a2)/R.b2],[x1,(x1-R.a2)/R.b2],'#e11d48');
+ c.fillStyle=css('--fg');P.forEach(([x,y])=>{c.beginPath();c.arc(X(x),Y(y),3.5,0,7);c.fill()});
+ c.fillStyle='#4f46e5';c.fillText('blue: y on x',w-150,16);c.fillStyle='#e11d48';c.fillText('red: x on y',w-150,30)}
+function show(){const k=$('ds').value;let P,t;
+ if(k==='csv'){P=$('csv').value.split(/\n/).map(l=>l.split(/[,;\s]+/).map(Number)).filter(r=>r.length>=2&&isFinite(r[0])&&isFinite(r[1])).map(r=>[r[0],r[1]]);t='Your data';if(P.length<3){$('out').innerHTML='<p>Paste at least 3 lines "x,y".</p>';return}}else{P=DATA[k].P;t=DATA[k].n}
+ const R=reg(P),ok=Math.abs(R.r*R.r-R.b*R.b2)<1e-9;
+ $('out').innerHTML=`<div class="card"><b>${t}</b> (n = ${R.n})<br>x̄ = ${f(R.mx)}, ȳ = ${f(R.my)}; s<sub>x</sub> = ${f(R.sx)}, s<sub>y</sub> = ${f(R.sy)}<br>S<sub>xx</sub> = ${f(R.sxx)}, S<sub>yy</sub> = ${f(R.syy)}, S<sub>xy</sub> = ${f(R.sxy)}; cov(x,y) = ${f(R.cov)}<br><b>Correlation r = <span class="key">${f(R.r)}</span></b>, r² = ${f(R.r*R.r)}</div>
+ <div class="card"><b>Regression of y on x:</b> ŷ = a + b·x with b = S<sub>xy</sub>/S<sub>xx</sub> = <span class="key">${f(R.b)}</span>, a = ȳ − b·x̄ = <span class="key">${f(R.a)}</span> (sum of squared residuals ${f(R.sse)})<br><b>Regression of x on y:</b> x̂ = a′ + b′·y with b′ = S<sub>xy</sub>/S<sub>yy</sub> = <span class="key">${f(R.b2)}</span>, a′ = x̄ − b′·ȳ = <span class="key">${f(R.a2)}</span> (sum of squared residuals ${f(R.sse2)})</div>
+ <div class="card"><b>Check:</b> b·b′ = ${f(R.b*R.b2,6)} and r² = ${f(R.r*R.r,6)} → ${ok?'equal ✔':'different ✘'}<br>√(b·b′) with the sign of b = ${f(R.gm,6)} = r ${ok?'✔':'✘'}<br>b = r·s<sub>y</sub>/s<sub>x</sub> = ${f(R.bchk)}; b′ = r·s<sub>x</sub>/s<sub>y</sub> = ${f(R.b2chk)}</div>`;draw(P,R)}
+$('go').onclick=show;$('ds').onchange=()=>{$('csv').style.display=$('ds').value==='csv'?'block':'none'};show();
+</script></body></html>
